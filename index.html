@@ -29,7 +29,7 @@
 <label>接收人名称<input maxlength="32" placeholder="如：运维值班" required></label>
 <label>消息 Token<input type="password" autocomplete="off" maxlength="256" placeholder="输入消息 Token" required></label>
 <label>群组编码（可选）<input maxlength="128" placeholder="Topic"></label>
-<div class="row"><button type="button">发送测试</button><button class="link remove" type="button">移除</button></div>
+<div class="row"><button type="button">发送测试</button><button type="button" aria-haspopup="dialog">自定义通知</button><button class="link remove" type="button">移除</button></div>
 <p role="status"></p>
 </div>
 </template>
@@ -93,4 +93,15 @@
 </section>
 </div>
 </main>
+<dialog id="custom" aria-labelledby="customHeading" aria-describedby="destination">
+<form id="compose" autocomplete="off">
+<h2 id="customHeading">自定义通知</h2>
+<p id="destination"></p>
+<label>标题<input id="subject" maxlength="100" required autofocus placeholder="如：今晚服务器维护"></label>
+<label>正文<textarea id="content" rows="6" maxlength="2000" required placeholder="填写通知内容，可换行"></textarea></label>
+<div class="row"><small>通过 PushPlus 发送</small><small id="length"></small></div>
+<p id="customError" role="alert" class="problem"></p>
+<div class="row actions"><button type="button" id="cancelCustom">取消</button><button class="primary" id="sendCustom">确认发送</button></div>
+</form>
+</dialog>
 </body></html>

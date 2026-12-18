@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	_ "golang.org/x/crypto/x509roots/fallback"
 )
@@ -111,19 +113,43 @@ func (m *monitor) test(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
+	m.sendManual(w, r, req, message{Title: "PulseHub · 测试通知", Content: "这是一条测试消息。收到此消息表示微信推送通道可用。", Event: "测试通知"}, true)
+}
+
+func (m *monitor) custom(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Target         recipient
+		Title, Content string
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	title, content := strings.TrimSpace(req.Title), strings.TrimSpace(req.Content)
+	if title == "" || utf8.RuneCountInString(title) > 100 || strings.IndexFunc(title, unicode.IsControl) >= 0 {
+		http.Error(w, "请填写单行标题，最多 100 个字。", 400)
+		return
+	}
+	if content == "" || utf8.RuneCountInString(content) > 2000 {
+		http.Error(w, "请填写通知正文，最多 2000 个字。", 400)
+		return
+	}
+	m.sendManual(w, r, req.Target, message{Title: title, Content: content, Event: "自定义通知"}, false)
+}
+
+func (m *monitor) sendManual(w http.ResponseWriter, r *http.Request, target recipient, job message, test bool) {
 	m.mu.Lock()
-	if err := req.resolve(m.settings.Recipients); err != nil {
+	if err := target.resolve(m.settings.Recipients); err != nil {
 		m.mu.Unlock()
 		http.Error(w, err.Error(), 400)
 		return
 	}
-	if !m.allowTest(req, time.Now()) {
+	if test && !m.allowTest(target, time.Now()) {
 		m.mu.Unlock()
 		http.Error(w, "同一接收目标请间隔 30 秒再测试。", 429)
 		return
 	}
 	m.mu.Unlock()
-	err := m.send(r.Context(), req, message{Title: "PulseHub · 测试通知", Content: "这是一条测试消息。收到此消息表示微信推送通道可用。", Event: "测试通知"})
+	err := m.send(r.Context(), target, job)
 	if err != nil {
 		http.Error(w, err.Error(), 502)
 		return
@@ -140,6 +166,7 @@ func (m *monitor) handler() http.Handler {
 	mux.HandleFunc("GET /api/config", m.get)
 	mux.HandleFunc("PUT /api/config", m.put)
 	mux.HandleFunc("POST /api/test", m.test)
+	mux.HandleFunc("POST /api/custom", m.custom)
 	mux.HandleFunc("GET /api/history", m.history.list)
 	mux.HandleFunc("PUT /api/history", m.history.configure)
 	mux.Handle("GET /", http.FileServerFS(assets))

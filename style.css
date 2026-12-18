@@ -12,9 +12,9 @@ body,h1,h2,p{margin:0}
 .brand{font-size:21px;font-weight:700;letter-spacing:-.5px}
 header{background:white;border-bottom:1px solid var(--border)}
 header .row{height:66px}
-button,input{font:inherit;color:inherit;min-width:0;background:white;border:1px solid #c9d5da;border-radius:8px;padding:0 12px;height:40px;caret-color:var(--green)}
+button,input,textarea{font:inherit;color:inherit;min-width:0;background:white;border:1px solid #c9d5da;border-radius:8px;padding:0 12px;height:40px;caret-color:var(--green)}
 input{width:100%}
-input::placeholder{color:#647680}
+input::placeholder,textarea::placeholder{color:#647680}
 button{flex:none;cursor:pointer;white-space:nowrap;font-weight:500;transition:background .15s}
 button:hover{color:var(--green);background:#edf8f4}
 button:active{transform:translateY(1px)}
@@ -38,6 +38,20 @@ small,#sync,#count,.listbar{display:block;color:var(--muted);font-size:13px}
 .recipient{display:grid;grid-template-columns:1fr 1.5fr 1fr auto;align-items:end;gap:10px 14px;margin-top:15px}
 .recipient label{display:grid;gap:6px;font-size:13px;min-width:0}
 .recipient input{font-size:14px}
+.recipient .row{gap:8px}
+#custom{width:min(480px,94%);max-width:94%;padding:22px 24px;border:1px solid var(--border);border-radius:13px;color:var(--ink);overflow-wrap:anywhere}
+#custom::backdrop{background:rgb(15 37 48 / 38%)}
+#custom h2{font-size:19px}
+#destination{margin-top:5px;color:var(--muted)}
+#compose label{display:grid;gap:6px;margin-top:16px}
+#content{width:100%;min-height:110px;height:auto;padding:10px 12px;resize:vertical;line-height:1.6;margin-bottom:6px}
+#customError:not(:empty){margin-top:12px}
+#compose .actions{justify-content:flex-end;margin-top:20px}
+@media(max-width:850px){
+ #custom{padding:18px}
+ #content{font-size:16px}
+ .recipient .row button{padding-inline:8px}
+}
 .recipient p{grid-column:1/-1;overflow-wrap:anywhere}
 .recipient p:empty{display:none}
 .recipient p:not(.problem){color:var(--green)}
@@ -153,10 +167,10 @@ nav{margin-bottom:12px}
 .provider small{font-size:12px}
 #rows summary:after{grid-area:1/3/4/4}
 }
-@media(max-width:520px){
+@media(max-width:570px){
 .recipient{grid-template-columns:minmax(0,1fr)}
 .recipient .row{justify-content:space-between}
-.recipient .row button:first-child{flex:1}
+.recipient .row button:not(.remove){flex:1}
 .channel>.row{flex-wrap:wrap}
 }
 @media(max-width:420px){

@@ -136,3 +136,51 @@ func TestHubOutageAndDisable(t *testing.T) {
 		t.Fatal("delivery while disabled")
 	}
 }
+
+func TestCustomNotifications(t *testing.T) {
+	var calls []map[string]string
+	m := monitor{key: "admin", channel: pushPlus{&http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		var data map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+			t.Fatal(err)
+		}
+		calls = append(calls, data)
+		if data["topic"] != "" {
+			return response("{\"code\":903}"), nil
+		}
+		return response("{\"code\":200}"), nil
+	})}}}
+	m.settings.Recipients = []recipient{{recipientInfo{"one", "个人", ""}, "private-token"}, {recipientInfo{"two", "值班", "ops"}, "private-team"}}
+	m.history.init(t.TempDir())
+	h := m.handler()
+	post := func(key string, target recipientInfo, title, content string, want int) {
+		t.Helper()
+		data, _ := json.Marshal(map[string]any{"Target": target, "Title": title, "Content": content})
+		req := httptest.NewRequest("POST", "/api/custom", strings.NewReader(string(data)))
+		req.Header.Set("Authorization", "Bearer "+key)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != want || strings.Contains(w.Body.String(), "private-") {
+			t.Fatalf("status %d, expected %d", w.Code, want)
+		}
+	}
+	one, two := m.settings.Recipients[0].recipientInfo, m.settings.Recipients[1].recipientInfo
+	post("", one, "通知", "内容", 401)
+	post("admin", one, "  ", "内容", 400)
+	post("admin", one, "通知", "\n ", 400)
+	post("admin", one, "多\n行", "内容", 400)
+	post("admin", one, strings.Repeat("字", 101), "内容", 400)
+	post("admin", one, "通知", strings.Repeat("字", 2001), 400)
+	post("admin", recipientInfo{"missing", "无", ""}, "通知", "内容", 400)
+	post("admin", one, " 维护 ", "第一行\n第二行", 204)
+	post("admin", two, "群发", "维护结束", 502)
+	if len(calls) != 2 || calls[0]["token"] != "private-token" || calls[0]["topic"] != "" || calls[0]["title"] != "维护" || calls[0]["content"] != "第一行\n第二行" || calls[1]["token"] != "private-team" || calls[1]["topic"] != "ops" {
+		t.Fatal("unexpected custom delivery")
+	}
+	w := httptest.NewRecorder()
+	m.history.list(w, httptest.NewRequest("GET", "/api/history", nil))
+	var page historyPage
+	if json.Unmarshal(w.Body.Bytes(), &page) != nil || strings.Contains(w.Body.String(), "private-") || len(page.Rows) != 2 || page.Rows[0].Accepted || page.Rows[0].Topic != "ops" || !page.Rows[1].Accepted || page.Rows[1].Event != "自定义通知" || page.Rows[1].Recipient != "个人" || page.Rows[1].Content != "第一行\n第二行" {
+		t.Fatal("unexpected custom notification history")
+	}
+}

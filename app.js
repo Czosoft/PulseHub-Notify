@@ -155,7 +155,7 @@ function drawRecipients(){
  for(const r of recipients){
   const row=$('recipientTemplate').content.firstElementChild.cloneNode(true)
   const [name,token,topic]=row.querySelectorAll('input')
-  const [test,remove]=row.querySelectorAll('button'),status=row.querySelector('p')
+  const [test,custom,remove]=row.querySelectorAll('button'),status=row.querySelector('p')
   name.value=r.Name
   topic.value=r.Topic
   token.value=r.Token
@@ -174,6 +174,10 @@ function drawRecipients(){
    drawTargets()
    changed()
   }
+  custom.onclick=()=>{
+   if(!name.reportValidity()||!token.reportValidity()||!topic.reportValidity())return
+   openCustom(recipientPayload(r),status)
+  }
   test.onclick=async()=>{
    if(!name.reportValidity()||!token.reportValidity())return
    const target=recipientPayload(r)
@@ -189,6 +193,41 @@ function drawRecipients(){
   }
   list.append(row)
  }
+}
+function openCustom(target,status){
+ const dialog=$('custom'),form=$('compose'),send=$('sendCustom'),cancel=$('cancelCustom')
+ const title=$('subject'),body=$('content')
+ form.reset()
+ $('destination').textContent='发送给 '+target.Name+(target.Topic?' · 群组「'+target.Topic+'」全体成员':' · 个人微信')
+ const update=()=>{
+  $('length').textContent=body.value.length+' / 2000'
+  $('customError').textContent=''
+  send.disabled=!title.value.trim()||!body.value.trim()
+ }
+ form.oninput=update
+ update()
+ cancel.onclick=()=>dialog.close()
+ dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault()}
+ dialog.onclose=()=>{form.reset();form.onsubmit=null}
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(send.disabled)return
+  send.disabled=cancel.disabled=title.readOnly=body.readOnly=true
+  send.textContent='发送中…'
+  $('customError').textContent=''
+  try{
+   await api('POST',{Target:target,Title:title.value.trim(),Content:body.value.trim()},'custom')
+   status.className=''
+   status.textContent='PushPlus 已受理自定义通知「'+title.value.trim()+'」。'
+   dialog.close()
+  }catch(err){
+   $('customError').textContent=err.name==='TimeoutError'||err instanceof TypeError?'未能确认发送结果，请先查看推送记录或微信，避免重复发送。':err.message
+  }finally{
+   send.disabled=cancel.disabled=title.readOnly=body.readOnly=false
+   send.textContent='确认发送'
+  }
+ }
+ dialog.showModal()
 }
 function recipientPayload(r){
  return {ID:r.ID,Name:r.Name.trim(),Token:r.Token.trim(),Topic:r.Topic.trim()}
@@ -302,7 +341,7 @@ function recordRow(row){
  el.innerHTML='<summary class="record-grid"><time></time><span><bdi></bdi><small></small></span><span class="event"></span><span class="provider"></span><em></em></summary><div class="message"><strong></strong><p></p><p></p></div>'
  const [time,device,group,event,provider,result,title,body,reason]=el.querySelectorAll('time,bdi,small,.event,.provider,em,strong,p')
  time.textContent=row.At
- device.textContent=row.Device||'手动测试'
+ device.textContent=row.Device||(row.Event==='自定义通知'?'手动发送':'手动测试')
  group.textContent=row.Group||'不属于通知组'
  event.textContent=row.Event
  provider.textContent=row.Recipient||'历史记录'
