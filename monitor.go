@@ -190,7 +190,7 @@ func (m *monitor) send(ctx context.Context, r recipient, job message) error {
 	now := time.Now().In(china)
 	m.history.record(now, job, err == nil, result)
 	m.mu.Lock()
-	m.status.Last = now.Format("01-02 15:04") + " · " + job.Title + " · " + r.Name + " · " + result
+	m.status.Last = now.Format("01-02 15:04:05.000") + " · " + job.Title + " · " + r.Name + " · " + result
 	m.mu.Unlock()
 	return err
 }

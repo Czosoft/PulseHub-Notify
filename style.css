@@ -130,7 +130,7 @@ nav [aria-pressed=true]{color:var(--green);border-color:currentColor;font-weight
 #filters input,#filters select{font-size:14px}
 .history-note{margin:16px 0}
 #historyProblem:not(:empty){margin-bottom:12px}
-.record-grid{display:grid;grid-template-columns:158px minmax(0,1.7fr) minmax(80px,1fr) minmax(128px,1.2fr) 64px 14px;align-items:center;gap:14px;padding:14px 8px;overflow-wrap:anywhere}
+.record-grid{display:grid;grid-template-columns:178px minmax(0,1.7fr) minmax(80px,1fr) minmax(128px,1.2fr) 64px 14px;align-items:center;gap:14px;padding:14px 8px;overflow-wrap:anywhere}
 .columns{background:var(--bg);font-size:13px;color:var(--muted);padding-block:10px}
 #rows summary{list-style:none;cursor:pointer}
 #rows summary::-webkit-details-marker{display:none}

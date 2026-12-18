@@ -54,6 +54,9 @@ func TestHistoryDeliveryAndRetention(t *testing.T) {
 	if len(p.Rows) != 1 || p.Rows[0].Accepted || !strings.Contains(p.Rows[0].Result, "905") || p.Rows[0].Event != "测试通知" {
 		t.Fatal(p)
 	}
+	if _, err := time.ParseInLocation(time.DateTime+".000", p.Rows[0].At, china); err != nil {
+		t.Fatalf("manual notification missing milliseconds: %q", p.Rows[0].At)
+	}
 	request("PUT", "history", `{"Enabled":true,"Days":0}`, 204)
 	now := time.Now().In(china)
 	m.history.record(now.AddDate(-2, 0, 0), message{Device: "old"}, true, "ok")
@@ -81,7 +84,7 @@ func TestHistoryDeliveryAndRetention(t *testing.T) {
 func TestHistoryPagingAndGroupFilters(t *testing.T) {
 	m := monitor{settings: settings{Config: config{Enabled: true, Groups: []group{{Name: "AB", Devices: []string{"id"}, Rules: []string{"down"}}}}}}
 	m.history.init(t.TempDir())
-	now := time.Now().In(china)
+	now := time.Date(2026, 12, 18, 14, 47, 27, 0, china)
 	m.changes([]device{{ID: "id", State: "ok"}}, now)
 	jobs := m.changes([]device{{ID: "id", Name: "C.70", Origin: "north", State: "down"}}, now)
 	if len(jobs) != 1 {
@@ -91,7 +94,7 @@ func TestHistoryPagingAndGroupFilters(t *testing.T) {
 	job.Group = jobs[0].groups[0].Name
 	for i := 0; i < 25; i++ {
 		job.Title = fmt.Sprint(i)
-		m.history.record(now, job, true, "已受理")
+		m.history.record(now.Add(time.Duration(i)*time.Millisecond), job, true, "已受理")
 	}
 	page := func(q string) historyPage {
 		t.Helper()
@@ -108,9 +111,12 @@ func TestHistoryPagingAndGroupFilters(t *testing.T) {
 	if len(p.Rows) != 20 || p.Rows[0].Title != "24" || p.Next == "" || p.Rows[0].Event != "设备离线" {
 		t.Fatal(p)
 	}
-	m.history.record(now, job, true, "ok")
+	if p.Rows[0].At != "2026-12-18 14:47:27.024" || p.Rows[19].At != "2026-12-18 14:47:27.005" {
+		t.Fatalf("lost millisecond precision: %s, %s", p.Rows[0].At, p.Rows[19].At)
+	}
+	m.history.record(now.Add(25*time.Millisecond), job, true, "ok")
 	more := page(query + "&before=" + p.Next)
-	if len(more.Rows) != 5 || more.Rows[0].Title != "4" || more.Rows[4].Title != "0" || more.Next != "" {
+	if len(more.Rows) != 5 || more.Rows[0].Title != "4" || more.Rows[4].Title != "0" || more.Rows[4].At != "2026-12-18 14:47:27.000" || more.Next != "" {
 		t.Fatal(more)
 	}
 	for _, q := range []string{"group=CD", "device=absent", "result=failed", "to=" + now.AddDate(0, 0, -1).Format(time.DateOnly)} {

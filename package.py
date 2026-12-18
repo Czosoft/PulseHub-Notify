@@ -5,6 +5,7 @@ import hashlib
 import os
 import subprocess
 import tempfile
+import time
 
 root = Path(__file__).resolve().parent
 dist = root / 'dist'
@@ -27,8 +28,9 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
                                   for name, data in files.items()).encode()
     archive = Path(tmp) / 'plugin.zip'
     with ZipFile(archive, 'w', ZIP_DEFLATED) as package:
+        built_at = time.localtime()[:6]
         for name, data in files.items():
-            entry = ZipInfo(prefix + name)
+            entry = ZipInfo(prefix + name, built_at)
             entry.create_system = 3
             entry.external_attr = (0o100755 if name == 'notify.sh' else 0o100644) << 16
             package.writestr(entry, data, compress_type=ZIP_DEFLATED)

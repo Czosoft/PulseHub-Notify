@@ -58,7 +58,7 @@ func (h *historyStore) record(now time.Time, job message, accepted bool, result 
 		return
 	}
 	now = now.In(china)
-	row := pushRecord{job, now.Format(time.DateTime), "PushPlus 微信", result, accepted}
+	row := pushRecord{job, now.Format(time.DateTime + ".000"), "PushPlus 微信", result, accepted}
 	h.problem = "部分推送记录写入失败，请检查数据目录权限和剩余空间。"
 	if os.MkdirAll(h.dir, 0700) != nil {
 		return
