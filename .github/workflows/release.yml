@@ -3,6 +3,8 @@ name: Release PulseHub Notify
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/release-version']
 
 permissions:
   contents: write
@@ -17,13 +19,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Resolve the existing release tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tag=$(cat .github/release-version)
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "refs/tags/$tag" HEAD
+          git checkout --detach "refs/tags/$tag"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.x'
           cache: false
       - name: Check the plugin version and build both Linux architectures
         run: |
-          test "$GITHUB_REF_NAME" = "v$(jq -r .version plugin.json)"
+          test "$RELEASE_TAG" = "v$(jq -r .version plugin.json)"
           go test ./...
           go vet ./...
           sh -n notify.sh
@@ -34,10 +47,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "PulseHub Notify $GITHUB_REF_NAME" --notes-file .github/release-notes.md \
+          gh release create "$RELEASE_TAG" --verify-tag \
+            --title "PulseHub Notify $RELEASE_TAG" --notes-file .github/release-notes.md \
             dist/PulseHub-Notify.zip dist/SHA256SUMS
-          gh release download "$GITHUB_REF_NAME" --dir downloaded
+          gh release download "$RELEASE_TAG" --dir downloaded
           diff -qr dist downloaded
           cd downloaded
           sha256sum -c SHA256SUMS
