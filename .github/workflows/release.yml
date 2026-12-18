@@ -1,0 +1,46 @@
+name: Release PulseHub Notify
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Check the plugin version and build both Linux architectures
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(jq -r .version plugin.json)"
+          go test ./...
+          go vet ./...
+          sh -n notify.sh
+          python3 package.py
+          cd dist
+          sha256sum PulseHub-Notify.zip > SHA256SUMS
+      - name: Publish and verify the plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "PulseHub Notify $GITHUB_REF_NAME" --notes-file .github/release-notes.md \
+            dist/PulseHub-Notify.zip dist/SHA256SUMS
+          gh release download "$GITHUB_REF_NAME" --dir downloaded
+          diff -qr dist downloaded
+          cd downloaded
+          sha256sum -c SHA256SUMS
+          unzip -q PulseHub-Notify.zip
+          cd plugins/notify
+          sha256sum -c SHA256SUMS

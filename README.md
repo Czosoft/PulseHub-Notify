@@ -2,6 +2,8 @@
 
 独立的 PulseHub 通知中心，提供 PushPlus 微信推送。独立安装、运行和保存设置。可与 Clock 共存，也可以单独使用。
 
+[下载通知中心 ZIP](https://github.com/Czosoft/PulseHub-Notify/releases/latest/download/PulseHub-Notify.zip) · [下载 SHA256SUMS](https://github.com/Czosoft/PulseHub-Notify/releases/latest/download/SHA256SUMS) · [版本记录](https://github.com/Czosoft/PulseHub-Notify/releases)
+
 ## 安装
 
 请先升级到带「插件」菜单的 PulseHub Linux Docker Compose v2 发行包，支持 amd64 和 arm64。使用标准的 Hub 默认网络和自签名管理证书。将 PulseHub-Notify.zip 放到 Hub-Docker 目录，与原 compose.yaml 和 .env 同级，在该目录执行以下命令。
