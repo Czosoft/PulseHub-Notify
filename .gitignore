@@ -1,0 +1,7 @@
+/data/
+/dist/
+*.exe
+.env
+*.token
+/notify
+/notify-linux-*

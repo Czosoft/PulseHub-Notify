@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通知中心 · PulseHub</title>
+<link rel="icon" href="pulse.svg"><link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap row"><div class="brand"><img src="/pulse.svg" alt="" width="32" height="32">PulseHub</div><a id="back" href="/" hidden>返回运行概览</a><button id="logout" hidden>退出登录</button></div></header>
+<main class="wrap">
+<form id="login" class="panel" hidden>
+<h1>登录通知中心</h1><p>使用当前 Hub 的管理密钥。</p>
+<label>管理密钥<input id="key" required type="password" autocomplete="current-password"></label>
+<p class="problem" role="alert"></p><button class="primary">登录</button>
+</form>
+<div id="workspace" hidden>
+<div class="row heading"><h1>通知中心</h1><span id="sync" role="status"></span></div>
+<nav aria-label="通知中心"><button id="showSettings" aria-pressed="true" aria-controls="settings">推送设置</button><button id="showHistory" aria-pressed="false" aria-controls="history">推送记录</button></nav>
+<form id="settings" hidden autocomplete="off">
+<p id="problem" role="alert" class="problem"></p>
+<section class="panel channel">
+<div class="row"><h2>PushPlus 微信推送</h2><label class="switch"><input id="enabled" type="checkbox" role="switch">启用推送</label></div>
+<div class="row recipient-heading"><h2>接收人管理</h2><button type="button" id="addRecipient">添加接收人</button></div>
+<small>群组编码留空时发给 Token 所属用户，填写后发给对应的 PushPlus 群组。已保存的 Token 留空沿用。</small>
+<div id="recipients"></div>
+<template id="recipientTemplate">
+<div class="recipient">
+<label>接收人名称<input maxlength="32" placeholder="如：运维值班" required></label>
+<label>消息 Token<input type="password" autocomplete="off" maxlength="256" placeholder="输入消息 Token" required></label>
+<label>群组编码（可选）<input maxlength="128" placeholder="Topic"></label>
+<div class="row"><button type="button">发送测试</button><button class="link remove" type="button">移除</button></div>
+<p role="status"></p>
+</div>
+</template>
+</section>
+<div class="row group-heading"><h2>通知组</h2><button id="addGroup" type="button">新建组</button></div>
+<div id="groups" role="group" aria-label="选择通知组"></div>
+<div class="grid">
+<section class="panel">
+<div class="row"><h2>分组设置</h2><label><input id="active" type="checkbox" role="switch">启用本组</label></div>
+<div class="row group-name"><label for="groupName">组名</label><input id="groupName" maxlength="32" required><button class="link" type="button" id="removeGroup">删除组</button></div>
+<h2>本组接收人</h2>
+<div id="targets" role="group" aria-label="本组接收人"></div>
+<h2>发送规则</h2>
+<div id="rules">
+<label><input type="checkbox" value="down"><span>设备离线<small>连续 90 秒没有收到心跳</small></span></label>
+<label><input type="checkbox" value="ok"><span>恢复正常<small>从异常转为正常，首次接入除外</small></span></label>
+<label><input type="checkbox" value="warn"><span>资源告警<small>CPU、内存或磁盘使用率达到 90%</small></span></label>
+<label><input type="checkbox" value="stale"><span>来源失联<small>来源 Hub 已有 90 秒未同步</small></span></label>
+</div>
+<label class="cool">同一设备同类通知间隔<input id="cooldown" type="number" min="0" max="1440" required>分钟</label>
+<small>只在状态变化时推送。设为 0 可取消间隔限制。</small>
+</section>
+<section class="panel devices">
+<div class="row"><h2>观测设备</h2><span id="count"></span></div>
+<small class="explain">同一台设备可加入多个组。每组单独设置规则、接收人和通知间隔。</small>
+<input id="search" type="search" placeholder="搜索设备、服务或区域" aria-label="搜索设备、服务或区域">
+<div class="row listbar"><label><input type="checkbox" id="all">全选搜索结果</label><button class="link" type="button" id="reset">清空本组选择</button></div>
+<div id="list"></div>
+</section>
+</div>
+<div class="row footer"><div><p id="feedback" role="status"></p><small id="last"></small></div><button id="save" class="primary">保存全部配置</button></div>
+</form>
+<section id="history" hidden>
+<form id="policy" class="panel">
+<div class="row policy-line">
+<label><input type="checkbox" role="switch" id="logging">启用日志</label>
+<label>保留天数<input id="days" type="number" min="0" max="36500" required aria-describedby="policyNote">天</label>
+<button class="primary" id="savePolicy">保存日志设置</button>
+</div>
+<small id="policyNote">填 0 永久保留。停用后照常推送，已有记录按保留天数清理。</small>
+<p id="policyStatus" role="status"></p>
+</form>
+<div class="row group-heading"><h2>发送明细</h2><button class="link" id="refreshHistory">刷新记录</button></div>
+<div class="panel records">
+<form id="filters">
+<label>开始日期<input type="date" name="from"></label>
+<label>结束日期<input type="date" name="to"></label>
+<label>设备<input type="search" name="device" placeholder="设备或来源"></label>
+<label>通知组<input type="search" name="group" placeholder="组名"></label>
+<label>接收人<input type="search" name="recipient" placeholder="接收人名称"></label>
+<label>结果<select name="result"><option value="">全部结果</option><option value="accepted">已受理</option><option value="failed">失败</option></select></label>
+<div class="row"><button>查询</button><button class="link" id="resetHistory" type="button">重置</button></div>
+</form>
+<small class="history-note">时间为北京时间。已受理表示 PushPlus 接收了请求，实际送达请在微信确认。</small>
+<p id="historyProblem" class="problem" role="alert"></p>
+<div class="record-grid columns" aria-hidden="true"><span>发送时间</span><span>设备 / 通知组</span><span>触发原因</span><span>接收人 / 渠道</span><span>结果</span></div>
+<div id="rows"></div>
+<p id="historyState" role="status"></p>
+<button id="more" hidden>加载更多</button>
+</div>
+</section>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,32 @@
+services:
+  notify:
+    image: "${COMPOSE_PROJECT_NAME}-notify-plugin"
+    build:
+      context: .
+      args:
+        HUB_ARCH: "${HUB_ARCH:?Set HUB_ARCH in Hub .env}"
+    pull_policy: never
+    environment:
+      HUB_IP: "${HUB_IP}"
+    volumes:
+      - type: bind
+        source: ../../data/dashboard.json
+        target: /dashboard.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    networks: [hubnet]
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+networks:
+  hubnet:
+    external: true
+    name: "${NOTIFY_NETWORK:?Run notify.sh}"
