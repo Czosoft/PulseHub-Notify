@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -88,16 +89,25 @@ func (m *monitor) dispatch(ctx context.Context, item delivery) {
 		return
 	}
 	recipients := m.settings.Recipients
-	m.mu.Unlock()
 
 	// One queue entry per device transition. Keep only the matching groups
 	// for each destination so the history reflects the actual delivery.
 	routes := make(map[string][]string)
 	for _, g := range item.groups {
+		conditional := slices.Contains(g.Rules, item.rule+"_sent")
+		if conditional {
+			if item.attempt == nil || !slices.ContainsFunc(g.Recipients, func(id string) bool { return item.attempt.accepted[id] }) ||
+				!m.allowEvent(g, item.deviceID, item.rule, item.at) {
+				continue
+			}
+		}
 		for _, id := range g.Recipients {
-			routes[id] = append(routes[id], g.Name)
+			if !conditional || item.attempt.accepted[id] {
+				routes[id] = append(routes[id], g.Name)
+			}
 		}
 	}
+	m.mu.Unlock()
 	for _, r := range recipients {
 		names := routes[r.ID]
 		if len(names) == 0 {
@@ -111,7 +121,9 @@ func (m *monitor) dispatch(ctx context.Context, item delivery) {
 		}
 		job := item.message
 		job.Group = strings.Join(names, "、")
-		m.send(ctx, r, job)
+		if err := m.send(ctx, r, job); err == nil && item.attempt != nil && !strings.HasSuffix(item.rule, "_ok") {
+			item.attempt.accepted[r.ID] = true
+		}
 	}
 }
 

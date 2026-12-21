@@ -45,19 +45,33 @@ type monitor struct {
 	settings   settings
 	status     status
 	previous   map[string]string
+	attempts   map[string]*alertAttempt
 	sent       map[[3]string]int64
 	nextTest   map[[32]byte]time.Time
 	generation int
 	queue      chan delivery
 }
 
+// The poller pairs each alert/recovery transition with one attempt. Only the FIFO
+// delivery worker reads or writes accepted, even if recovery is already queued.
+type alertAttempt struct {
+	groups   []*group
+	accepted map[string]bool
+}
+
 type delivery struct {
-	version int
+	rule, deviceID string
+	at             int64
+	attempt        *alertAttempt
+	version        int
 	message
 	groups []*group
 }
 
-var events = map[string]string{"ok": "恢复正常", "down": "设备离线", "warn": "资源告警", "stale": "来源失联"}
+var events = map[string]string{
+	"down": "设备离线", "warn": "资源告警", "stale": "来源失联",
+	"down_ok": "离线恢复", "warn_ok": "资源告警恢复", "stale_ok": "来源失联恢复",
+}
 var china = time.FixedZone("UTC+8", 8*3600)
 
 func (m *monitor) readHub(ctx context.Context) ([]device, error) {
@@ -88,6 +102,17 @@ func (m *monitor) baseline() {
 		m.previous[d.ID] = d.State
 	}
 	m.sent = make(map[[3]string]int64)
+	m.attempts = make(map[string]*alertAttempt)
+}
+
+// Caller holds m.mu. A skipped conditional recovery must not consume cooldown.
+func (m *monitor) allowEvent(g *group, id, rule string, now int64) bool {
+	key := [3]string{g.Name, id, rule}
+	if at, ok := m.sent[key]; ok && now-at < int64(g.Cooldown)*60 {
+		return false
+	}
+	m.sent[key] = now
+	return true
 }
 
 // Only successful snapshots advance the state machine. A lost connection to
@@ -115,35 +140,56 @@ func (m *monitor) changes(devices []device, now time.Time) []delivery {
 	for _, d := range devices {
 		current[d.ID] = d.State
 		prev := m.previous[d.ID]
-		if prev == "" || prev == d.State || events[d.State] == "" {
+		if prev == d.State {
 			continue
 		}
-		if d.State == "ok" && prev == "pending" {
+		// Only the immediately preceding alert can authorize a recovery.
+		attempt := m.attempts[d.ID]
+		delete(m.attempts, d.ID)
+		if prev == "" {
+			continue
+		}
+		rule := d.State
+		if d.State == "ok" {
+			if prev != "warn" && prev != "stale" && prev != "down" {
+				continue
+			}
+			rule = prev + "_ok"
+		} else if d.State != "warn" && d.State != "stale" && d.State != "down" {
 			continue
 		}
 		var matched []*group
 		for _, g := range byDevice[d.ID] {
-			if !slices.Contains(g.Rules, d.State) {
+			if d.State == "ok" && slices.Contains(g.Rules, rule+"_sent") {
+				if attempt != nil && slices.Contains(attempt.groups, g) {
+					matched = append(matched, g)
+				}
 				continue
 			}
-			key := [3]string{g.Name, d.ID, d.State}
-			if at, ok := m.sent[key]; ok && now.Unix()-at < int64(g.Cooldown)*60 {
-				continue
+			if slices.Contains(g.Rules, rule) && m.allowEvent(g, d.ID, rule, now.Unix()) {
+				matched = append(matched, g)
 			}
-			m.sent[key] = now.Unix()
-			matched = append(matched, g)
 		}
 		if len(matched) == 0 {
 			continue
+		}
+		if d.State != "ok" {
+			attempt = &alertAttempt{groups: matched, accepted: make(map[string]bool)}
+			m.attempts[d.ID] = attempt
 		}
 		name := d.Name
 		if d.Origin != "" {
 			name = d.Origin + " / " + name
 		}
-		event := events[d.State]
+		event := events[rule]
 		detail := map[string]string{"down": "已连续 90 秒未收到心跳", "warn": "CPU、内存或磁盘使用率达到 90%", "stale": "来源 Hub 同步中断，设备状态未知", "ok": "已收到正常心跳，资源使用率低于告警阈值"}[d.State]
 		job := message{Title: "PulseHub · " + event + " · " + name, Content: name + "\n" + detail + "\n北京时间 " + now.In(china).Format(time.DateTime), Device: name, Event: event}
-		messages = append(messages, delivery{version: m.generation, message: job, groups: matched})
+		messages = append(messages, delivery{version: m.generation, message: job, groups: matched, rule: rule, deviceID: d.ID, at: now.Unix(), attempt: attempt})
+	}
+	for id := range m.attempts {
+		if _, present := current[id]; !present {
+			delete(m.attempts, id)
+		}
 	}
 	m.previous = current
 	return messages

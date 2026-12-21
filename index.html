@@ -42,12 +42,43 @@
 <div class="row group-name"><label for="groupName">组名</label><input id="groupName" maxlength="32" required><button class="link" type="button" id="removeGroup">删除组</button></div>
 <h2>本组接收人</h2>
 <div id="targets" role="group" aria-label="本组接收人"></div>
-<h2>发送规则</h2>
 <div id="rules">
-<label><input type="checkbox" value="down"><span>设备离线<small>连续 90 秒没有收到心跳</small></span></label>
-<label><input type="checkbox" value="ok"><span>恢复正常<small>从异常转为正常，首次接入除外</small></span></label>
-<label><input type="checkbox" value="warn"><span>资源告警<small>CPU、内存或磁盘使用率达到 90%</small></span></label>
-<label><input type="checkbox" value="stale"><span>来源失联<small>来源 Hub 已有 90 秒未同步</small></span></label>
+<div class="rule-head"><h2>告警通知</h2><h2>恢复通知</h2></div>
+<div class="rule">
+<label><input id="warn" type="checkbox" value="warn" aria-describedby="warnNote">资源告警</label>
+<small id="warnNote">CPU、内存或磁盘使用率达到 90%</small>
+<div class="mode"><select id="warnRecovery" aria-label="资源告警恢复" aria-describedby="recoveryHelp">
+<option value="">不通知</option>
+<option value="warn_ok_sent" disabled>仅告警发送成功后</option>
+<option value="warn_ok">每次都通知</option>
+</select></div>
+</div>
+<div class="rule">
+<label><input id="stale" type="checkbox" value="stale" aria-describedby="staleNote">来源失联</label>
+<small id="staleNote">来源 Hub 已有 90 秒未同步</small>
+<div class="mode"><select id="staleRecovery" aria-label="来源失联恢复" aria-describedby="recoveryHelp">
+<option value="">不通知</option>
+<option value="stale_ok_sent" disabled>仅告警发送成功后</option>
+<option value="stale_ok">每次都通知</option>
+</select></div>
+</div>
+<div class="rule">
+<label><input id="down" type="checkbox" value="down" aria-describedby="downNote">设备离线</label>
+<small id="downNote">连续 90 秒未收到心跳</small>
+<div class="mode"><select id="downRecovery" aria-label="设备离线恢复" aria-describedby="recoveryHelp">
+<option value="">不通知</option>
+<option value="down_ok_sent" disabled>仅告警发送成功后</option>
+<option value="down_ok">每次都通知</option>
+</select></div>
+</div>
+<details class="rule-help">
+<summary>恢复通知怎么选？</summary>
+<div id="recoveryHelp">
+<p><strong>不通知</strong>　恢复正常时不发消息。</p>
+<p><strong>仅告警发送成功后</strong>　需勾选左侧告警。仅通知本次告警已被 PushPlus 受理的接收人。</p>
+<p><strong>每次都通知</strong>　即使没有发送告警，恢复时也会通知本组所有接收人，仍遵守通知间隔。</p>
+</div>
+</details>
 </div>
 <label class="cool">同一设备同类通知间隔<input id="cooldown" type="number" min="0" max="1440" required>分钟</label>
 <small>只在状态变化时推送。设为 0 可取消间隔限制。</small>

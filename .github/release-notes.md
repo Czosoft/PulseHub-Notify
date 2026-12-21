@@ -1,10 +1,12 @@
-在 [PulseHub v1.4.0](https://github.com/Czosoft/PulseHub/releases/tag/v1.4.0) 的「插件 → 通知中心」中配置 PushPlus 微信推送。可独立安装，无需安装 Clock。
+本版将资源告警、来源失联和设备离线的恢复通知分开设置。每个通知组都能独立选择「不通知」「仅告警发送成功后」或「每次都通知」。
 
-- 同一台设备可以加入多个通知组，各组分别配置接收人、规则和通知间隔。同一次变化命中多个组时，同一目标只发一次。
-- 支持个人、Topic 群组和手动自定义通知。可查询受理结果、筛选记录、调整保留天数或关闭日志。
-- 新推送记录按北京时间显示到毫秒，原有记录保留秒级精度。升级时重新构建镜像，并校验运行容器中的程序。
+- 通知中心左侧勾选告警，右侧选择恢复方式。点击「恢复通知怎么选？」可展开说明。
+- 监测点断网时，建议选择「仅告警发送成功后」。如果本次告警只成功发给一部分接收人，恢复消息就只发给这些人。成功以 PushPlus 受理为准，无法确认微信是否实际送达。
+- 三类恢复分别计算通知间隔。关闭推送记录不影响判断。重启插件或保存推送配置后，之前的告警受理结果会清空。
 
-下载 **PulseHub-Notify.zip** 和 **SHA256SUMS**，放到 Hub-Docker 目录后执行以下命令。升级会保留 `plugins/notify/data/` 中的配置和记录。
+**升级提示**　旧版「恢复正常」会保留每次离线恢复都通知的设置，并为已勾选的资源告警或来源失联开启相应恢复。仅设置了「告警恢复」且没有其他规则的组会暂停，设备和接收人会保留。升级后请检查各组的恢复方式。
+
+下载 **PulseHub-Notify.zip** 和 **SHA256SUMS**，放到 Hub-Docker 目录，执行以下命令。升级会保留 `plugins/notify/data/` 中的配置和记录。
 
 ~~~sh
 sha256sum -c SHA256SUMS &&
@@ -12,4 +14,4 @@ sudo unzip -o PulseHub-Notify.zip &&
 sudo sh plugins/notify/notify.sh up
 ~~~
 
-确认出现「Notify 运行程序校验通过」，刷新浏览器后按[配置说明](https://github.com/Czosoft/PulseHub-Notify/blob/v0.6.2/README.md#开启微信推送)添加接收人。支持 Linux amd64 和 arm64。
+确认出现「Notify 运行程序校验通过」后，刷新浏览器，打开「插件 → 通知中心」。支持 Linux amd64 和 arm64。[查看配置说明](https://github.com/Czosoft/PulseHub-Notify/blob/v0.8.1/README.md#恢复通知)

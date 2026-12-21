@@ -2,12 +2,27 @@
 const $=id=>document.getElementById(id)
 const integrated=location.pathname==='/plugins/notify/'
 const states={ok:'正常',warn:'告警',down:'离线',pending:'待接入',stale:'来源失联'}
-const rules=[...document.querySelectorAll('#rules input')]
+const rules=[...document.querySelectorAll('#rules input')].map(alert=>({
+ alert, recovery:$(alert.id+'Recovery')
+}))
 let key='', devices=[], chosen=new Set(), recipients=[], dirty=false
 let groups=[], current=0
+function syncRecovery(){
+ for(const {alert,recovery} of rules){
+  const conditional=recovery.querySelector('option[value$="_sent"]')
+  if(!alert.checked&&recovery.value===conditional.value)recovery.value=''
+  conditional.disabled=!alert.checked
+ }
+}
+$('rules').onchange=syncRecovery
 function storeGroup(){
+ const selected=[]
+ for(const {alert,recovery} of rules){
+  if(alert.checked)selected.push(alert.value)
+  if(recovery.value)selected.push(recovery.value)
+ }
  Object.assign(groups[current],{Name:$('groupName').value.trim(),Paused:!$('active').checked,
-  Devices:[...chosen], Rules:rules.filter(r=>r.checked).map(r=>r.value),Cooldown:$('cooldown').valueAsNumber})
+  Devices:[...chosen],Rules:selected,Cooldown:$('cooldown').valueAsNumber})
 }
 function drawGroups(){
  $('groups').replaceChildren()
@@ -42,7 +57,11 @@ function selectGroup(i){
  $('groupName').setCustomValidity('')
  $('active').checked=!g.Paused
  $('cooldown').value=g.Cooldown
- for(const rule of rules)rule.checked=g.Rules.includes(rule.value)
+ for(const {alert,recovery} of rules){
+  alert.checked=g.Rules.includes(alert.value)
+  recovery.value=[...recovery.options].find(option=>g.Rules.includes(option.value))?.value||''
+ }
+ syncRecovery()
  $('search').value=''
  $('list').scrollTop=0
  drawGroups()

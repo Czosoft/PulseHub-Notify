@@ -20,7 +20,7 @@ func response(body string) *http.Response {
 }
 
 func TestTransitions(t *testing.T) {
-	m := monitor{settings: settings{Config: config{Enabled: true, Groups: []group{{Name: "test", Rules: []string{"down", "warn", "ok", "stale"}, Devices: []string{"a"}, Cooldown: 10}}}}}
+	m := monitor{settings: settings{Config: config{Enabled: true, Groups: []group{{Name: "test", Rules: []string{"down", "warn", "down_ok", "stale"}, Devices: []string{"a"}, Cooldown: 10}}}}}
 	check := func(sec int64, state string, want string) {
 		t.Helper()
 		jobs := m.changes([]device{{ID: "a", Name: "server", State: state}, {ID: "b", State: state}}, time.Unix(sec, 0))
@@ -35,7 +35,7 @@ func TestTransitions(t *testing.T) {
 	check(15, "ok", "")
 	check(30, "down", "设备离线")
 	check(60, "down", "")
-	check(90, "ok", "恢复正常")
+	check(90, "ok", "离线恢复")
 	check(120, "down", "")
 	check(135, "warn", "资源告警")
 	check(150, "stale", "来源失联")

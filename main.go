@@ -81,6 +81,7 @@ func (m *monitor) put(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "请刷新通知中心后再保存。", 400)
 		return
 	}
+	s.Config.migrateRecoveryRules()
 	if err := s.validateRecipients(m.settings.Recipients); err != nil {
 		http.Error(w, err.Error(), 400)
 		return
@@ -206,7 +207,7 @@ func main() {
 		log.Fatal("invalid Hub token file")
 	}
 	m := &monitor{key: key, path: "/data/notify.json", hub: &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: noRedirect}, channel: newPushPlus()}
-	m.settings.Config = config{Groups: []group{{Name: "默认组", Rules: []string{"down", "ok"}, Cooldown: 10}}}
+	m.settings.Config = config{Groups: []group{{Name: "默认组", Rules: []string{"down", "down_ok_sent"}, Cooldown: 10}}}
 	b, err = os.ReadFile(m.path)
 	if err == nil {
 		saved, decodeErr := loadSettings(b)

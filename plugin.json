@@ -1,4 +1,4 @@
 {
- "id":"notify","name":"通知中心","version":"0.6.2",
+ "id":"notify","name":"通知中心","version":"0.8.1",
  "service":"notify","port":8443,"enabled":true
 }
